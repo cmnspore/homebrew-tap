@@ -1,4 +1,4 @@
-# Code Mycelial Network (CMN)
+# Content Mycelial Network (CMN)
 
 A sovereign-first protocol for code distribution and evolution tracking. Domains publish signed, hash-verified packages — no central registry.
 
