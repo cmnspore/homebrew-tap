@@ -5,23 +5,23 @@ class Synapse < Formula
 
   on_macos do
     on_arm do
-      url "https://github.com/cmnspore/cmn-synapse/releases/download/v0.4.0/synapse-v0.4.0-aarch64-apple-darwin.tar.gz"
-      sha256 "6e9e0bc6a43a29ab967bb56c8bca0ff1de1ed8e3f382eb62fc4d4fe0d620abf8"
+      url "https://github.com/cmnspore/cmn-synapse/releases/download/v0.5.0/synapse-v0.5.0-aarch64-apple-darwin.tar.gz"
+      sha256 "096cca940953c79436c9a17c8176cc2ede59daa5bf30e18679ebcbad99198c18"
     end
     on_intel do
-      url "https://github.com/cmnspore/cmn-synapse/releases/download/v0.4.0/synapse-v0.4.0-x86_64-apple-darwin.tar.gz"
-      sha256 "83c392e7779d8fa08c6b671554a17a4218a6516e33b15603c7bfec6919d3e5a7"
+      url "https://github.com/cmnspore/cmn-synapse/releases/download/v0.5.0/synapse-v0.5.0-x86_64-apple-darwin.tar.gz"
+      sha256 "308c4ca2e2e7d8dec09946b58e81ed97289ffc8b654786b13f2f13b4c254ba4c"
     end
   end
 
   on_linux do
     on_arm do
-      url "https://github.com/cmnspore/cmn-synapse/releases/download/v0.4.0/synapse-v0.4.0-aarch64-unknown-linux-musl.tar.gz"
-      sha256 "db582af1367f4983ed1bd919cb70430c20770d1c82f68105f6c40e65ed6a8727"
+      url "https://github.com/cmnspore/cmn-synapse/releases/download/v0.5.0/synapse-v0.5.0-aarch64-unknown-linux-musl.tar.gz"
+      sha256 "02a78f231baf2e08e449e0027a3f13b362e80df8526723acaf4c4515491a3656"
     end
     on_intel do
-      url "https://github.com/cmnspore/cmn-synapse/releases/download/v0.4.0/synapse-v0.4.0-x86_64-unknown-linux-musl.tar.gz"
-      sha256 "115d4ae6989e43f251bfec7a2a26a0f801420a23666b5f9172336ba7b13ffef4"
+      url "https://github.com/cmnspore/cmn-synapse/releases/download/v0.5.0/synapse-v0.5.0-x86_64-unknown-linux-musl.tar.gz"
+      sha256 "d55197a8b8145bf6d15bc7c59a389d6bbc409da7e4c511de91c12fae7f3fe0c8"
     end
   end
 
