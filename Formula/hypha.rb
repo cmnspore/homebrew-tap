@@ -1,27 +1,27 @@
 class Hypha < Formula
-  desc "The reference CMN client CLI — release spores, query synapses, resolve bonds, and manage your local mycelium."
+  desc "The reference client for the Content Mycelial Network (CMN): find, review, and take spores, and publish your own from your own domain."
   homepage "https://github.com/cmnspore/cmn-hypha"
   license "MIT"
 
   on_macos do
     on_arm do
-      url "https://github.com/cmnspore/cmn-hypha/releases/download/v0.6.1/hypha-v0.6.1-aarch64-apple-darwin.tar.gz"
-      sha256 "b54d8b5c40c77f71e0d677950a8c2b9cc347ce9e990f20ef2f4aee17233cbc80"
+      url "https://github.com/cmnspore/cmn-hypha/releases/download/v0.7.0/hypha-v0.7.0-aarch64-apple-darwin.tar.gz"
+      sha256 "47e97e8e712393ea53092ccc805977ec8fb0e2c46b85a0d4c25cd9c39f7bf94d"
     end
     on_intel do
-      url "https://github.com/cmnspore/cmn-hypha/releases/download/v0.6.1/hypha-v0.6.1-x86_64-apple-darwin.tar.gz"
-      sha256 "612eed4387ba4f75795c65c1986427f1a6c13433bdb2cf19c5668d6fb159b4cf"
+      url "https://github.com/cmnspore/cmn-hypha/releases/download/v0.7.0/hypha-v0.7.0-x86_64-apple-darwin.tar.gz"
+      sha256 "8b090169e0b98e146db89c41bd4a2dc4ab71b8b683a3c9fde3803c04f97ad225"
     end
   end
 
   on_linux do
     on_arm do
-      url "https://github.com/cmnspore/cmn-hypha/releases/download/v0.6.1/hypha-v0.6.1-aarch64-unknown-linux-musl.tar.gz"
-      sha256 "97aa82b33af6773a8590b017fb167f68ce6f966f28af89e5a6fbe9bd76fdb6be"
+      url "https://github.com/cmnspore/cmn-hypha/releases/download/v0.7.0/hypha-v0.7.0-aarch64-unknown-linux-musl.tar.gz"
+      sha256 "bb7a23336288a5cde46f71fd73580b4f6a5c92ff2315451601aa1e52326f807a"
     end
     on_intel do
-      url "https://github.com/cmnspore/cmn-hypha/releases/download/v0.6.1/hypha-v0.6.1-x86_64-unknown-linux-musl.tar.gz"
-      sha256 "75a9e0c2a93bd3282ab8415e4bfe39ade025eb5645117409718444452794c0c3"
+      url "https://github.com/cmnspore/cmn-hypha/releases/download/v0.7.0/hypha-v0.7.0-x86_64-unknown-linux-musl.tar.gz"
+      sha256 "d8fba5c0506ba6f101b0e24fd419eff8b9c578f12fbb941a190f06242c25b95d"
     end
   end
 

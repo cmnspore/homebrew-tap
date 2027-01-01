@@ -4,15 +4,44 @@
 
 set -euo pipefail
 
+_AFDATA_BASH_SOURCE="$("${AFDATA_BIN:-afdata}" shell bash)"
+# shellcheck source=/dev/stdin
+source /dev/stdin <<<"$_AFDATA_BASH_SOURCE"
+unset _AFDATA_BASH_SOURCE
+
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-MODE="${1:-all}"
-FORMULA_FILTER="${2:-}"
+
+args=""
+afdata_resolve args --spec-file - --spec-format yaml -- "$@" <<'YAML'
+name: scripts/test.sh
+about: Check the formulas, and install them the way a user does
+args:
+  - id: test_mode
+    positional: true
+    value_name: MODE
+    type: enum
+    values: [static, install, all]
+    default: all
+    about: Test mode; static is offline
+  - id: formula
+    positional: true
+    value_name: FORMULA
+    default: ""
+    about: "Install only this formula, as Formula/NAME.rb"
+YAML
+MODE="" FORMULA_FILTER=""
+afdata_arg MODE "$args" test_mode
+afdata_arg FORMULA_FILTER "$args" formula ""
 
 run_static() {
-  local formula
-  python3 "$ROOT/scripts/validate.py"
+  local formula output
+  # validate.py reports one plain line; it becomes the error here.
+  output="$(python3 "$ROOT/scripts/validate.py" 2>&1)" || \
+    afdata_error formula_invalid "A formula or the README is invalid" --field output --text="$output"
   for formula in "$ROOT"/Formula/*.rb; do
-    ruby -c "$formula" >/dev/null
+    output="$(ruby -c "$formula" 2>&1)" || \
+      afdata_error formula_syntax_invalid "A formula is not valid Ruby" \
+        --field path --text="$formula" --field output --text="$output"
   done
 }
 
@@ -24,25 +53,51 @@ run_static() {
 # part of what is tested rather than an assumption.
 # The organization is the one the formulas point at, so the tap name follows the
 # published repository instead of being written down here.
-ORG="$(sed -n 's|^  homepage "https://github.com/\([^/]*\)/.*|\1|p' "$ROOT"/Formula/*.rb | sort -u)"
-case "$ORG" in
-  ""|*[!A-Za-z0-9._-]*) echo "formulas must name exactly one GitHub organization" >&2; exit 1 ;;
-esac
+ORG=""
+for formula in "$ROOT"/Formula/*.rb; do
+  formula_org="$(afdata_cli text find "$formula" --regex \
+    --text='(?m)^  homepage "https://github\.com/([^/"]+)/' --capture 1 --count 1 --raw)" || exit 1
+  case "$formula_org" in
+    "" | *[!A-Za-z0-9._-]*) afdata_error formula_organization_invalid "The GitHub organization of a formula is not usable" --field path --text="$formula" ;;
+  esac
+  if [ -n "$ORG" ] && [ "$ORG" != "$formula_org" ]; then
+    afdata_error formula_organization_mixed "Formulas must name exactly one GitHub organization" \
+      --field organization --text="$ORG" --field other_organization --text="$formula_org"
+  fi
+  ORG="$formula_org"
+done
 TAP="$ORG/tap"
 
-# Prints the link this call created, and nothing when it adopted one that was
-# already there. What it prints is what gets removed on the way out, so a link
-# this script did not make is never a link this script deletes.
+# The link this run created, and empty when it adopted one that was already
+# there, so a link this script did not make is never a link it deletes. Global
+# because the EXIT trap below reads it after every function has returned.
+TAP_LINK=""
+
+# Removed however this ends, so a failed install does not leave a link into a
+# working tree behind on a developer's machine. Guarded because the trap is
+# armed for the whole script and static mode never sets it.
+#
+# No --under here or below: afdata refuses a bound that the link's target lies
+# outside of, and this link exists to point out of Homebrew's directory. Only
+# the link itself is removed, never what it points at.
+remove_tap_link() {
+  if [ -n "$TAP_LINK" ] && [ -L "$TAP_LINK" ]; then
+    afdata_cli file remove "$TAP_LINK" >/dev/null || true
+    TAP_LINK=""
+  fi
+}
+trap remove_tap_link EXIT
+
 tap_link() {
   local repository taps target existing root
-  repository="$(brew --repository)" || return 1
+  repository="$(brew --repository)" || \
+    afdata_error homebrew_repository_unknown "Homebrew did not name its repository"
   taps="$repository/Library/Taps/$ORG"
   target="$taps/homebrew-tap"
-  root="$(cd -P "$ROOT" && pwd -P)" || return 1
+  root="$(cd -P "$ROOT" && pwd -P)"
   if [ -e "$target" ] && [ ! -L "$target" ]; then
-    echo "$TAP is already tapped here; this gate will not replace it." >&2
-    echo "  run \`brew untap $TAP\` first, or run install mode in CI." >&2
-    return 1
+    afdata_error tap_exists "The tap is already installed; this gate will not replace it" \
+      --hint "run \`brew untap $TAP\` first, or run install mode in CI" --field tap --text="$TAP"
   fi
   if [ -L "$target" ] && [ -e "$target" ]; then
     # CI's setup-homebrew links the checkout in under this exact name before
@@ -52,70 +107,68 @@ tap_link() {
     # adopted, and its owner keeps the job of taking it away.
     existing="$(cd -P "$target" 2>/dev/null && pwd -P)" || existing=""
     if [ "$existing" != "$root" ]; then
-      echo "$TAP is already linked to ${existing:-an unreadable path}, not this" >&2
-      echo "  checkout; refusing to retarget a link this gate does not own." >&2
-      return 1
+      afdata_error tap_link_foreign "The tap is linked to another path; this gate will not retarget it" \
+        --field tap --text="$TAP" --field linked_path --text="$existing"
     fi
     return 0
   fi
+  mkdir -p "$taps" || \
+    afdata_error tap_link_failed "The tap directory could not be created" --field path --text="$taps"
   # A dangling link is this gate's own leftover from a run that died before its
   # cleanup, so replacing it is safe and it becomes ours again.
-  mkdir -p "$taps" && ln -sfn "$ROOT" "$target" || return 1
-  printf '%s\n' "$target"
-}
-
-# The link this run created, if it got that far. Not a local inside
-# `run_install`: the EXIT trap below runs when the shell exits, which is after
-# that function has already returned and taken its locals with it — so a trap
-# reading a local finds nothing, and under `set -u` that is a fatal error at the
-# end of an otherwise successful run. Every install job failed exactly there,
-# after installing, testing, auditing and uninstalling every formula.
-TAP_LINK=""
-
-# Removed however this ends, so a failed install does not leave a link into a
-# working tree behind on a developer's machine. Guarded because the trap is
-# armed for the whole script and static mode never sets it.
-remove_tap_link() {
-  if [ -n "${TAP_LINK:-}" ]; then
-    rm -f "$TAP_LINK"
-    TAP_LINK=""
+  if [ -L "$target" ]; then
+    afdata_step file remove "$target"
   fi
+  ln -s "$ROOT" "$target" || \
+    afdata_error tap_link_failed "The tap link could not be created" --field path --text="$target"
+  TAP_LINK="$target"
 }
-trap remove_tap_link EXIT
 
 run_install() {
-  local formula status=0
-  if ! command -v brew >/dev/null 2>&1; then
-    echo "Homebrew is required for install mode" >&2
-    return 1
-  fi
-  TAP_LINK="$(tap_link)" || return 1
+  local formula failed_count=0
+  command -v brew >/dev/null 2>&1 || \
+    afdata_error homebrew_missing "Homebrew is required for install mode"
+  tap_link
 
   if [ -n "$FORMULA_FILTER" ]; then
     formula="$ROOT/$FORMULA_FILTER"
-    [ -f "$formula" ] || { echo "Formula not found: $FORMULA_FILTER" >&2; return 1; }
-    install_formula "$(basename "$formula" .rb)" || status=$?
+    [ -f "$formula" ] || \
+      afdata_error formula_missing "Formula not found" --field path --text="$FORMULA_FILTER"
+    install_formula "$(basename "$formula" .rb)" || failed_count=1
   else
     for formula in "$ROOT"/Formula/*.rb; do
-      install_formula "$(basename "$formula" .rb)" || status=$?
+      install_formula "$(basename "$formula" .rb)" || failed_count=$((failed_count + 1))
     done
   fi
-  return "$status"
+  if [ "$failed_count" -gt 0 ]; then
+    afdata_error formula_test_failed "Formula checks failed; see the log events above" \
+      --field failed_count --json="$failed_count"
+  fi
+}
+
+# brew_step NAME COMMAND... : run one brew command, and report it if it fails.
+brew_step() {
+  local name="$1" status=0
+  shift
+  brew "$@" >&2 || status=$?
+  [ "$status" -ne 0 ] || return 0
+  afdata_log error "A brew command failed" --field formula --text="$name" \
+    --field command --text="brew $1" --field exit_code --json="$status"
+  return 1
 }
 
 install_formula() {
-  local name="$1"
-  local status=0
+  local name="$1" status=0
   if brew list --formula "$name" >/dev/null 2>&1; then
-    echo "Refusing to alter an already-installed formula: $name" >&2
+    afdata_log error "Refusing to alter an already-installed formula" --field formula --text="$name"
     return 1
   fi
-  brew install --formula "$TAP/$name" || return $?
-  brew test "$TAP/$name" || status=$?
-  brew audit --strict "$TAP/$name" || status=$?
+  brew_step "$name" install --formula "$TAP/$name" || return 1
+  brew_step "$name" test "$TAP/$name" || status=1
+  brew_step "$name" audit --strict "$TAP/$name" || status=1
   # Always clean up a package this test installed, including after a failed
   # functional check; the preflight above ensures it never removes user state.
-  brew uninstall --formula "$TAP/$name" || status=$?
+  brew_step "$name" uninstall --formula "$TAP/$name" || status=1
   return "$status"
 }
 
@@ -123,5 +176,7 @@ case "$MODE" in
   static) run_static ;;
   install) run_install ;;
   all) run_static; run_install ;;
-  *) echo "usage: scripts/test.sh [static|install|all] [Formula/NAME.rb]" >&2; exit 2 ;;
 esac
+
+report="$(afdata_cli object --raw --field message --text="Tap checks passed" --field mode --text="$MODE")"
+afdata_result --json "$report"

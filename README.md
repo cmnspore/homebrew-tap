@@ -14,5 +14,5 @@ plus ARM64 Linux once a release ships it.
 
 | Formula | Install command | Description |
 |---|---|---|
-| [hypha](Formula/hypha.rb) | `brew install cmnspore/tap/hypha` | The reference CMN client CLI — release spores, query synapses, resolve bonds, and manage your local mycelium. |
+| [hypha](Formula/hypha.rb) | `brew install cmnspore/tap/hypha` | The reference client for the Content Mycelial Network (CMN): find, review, and take spores, and publish your own from your own domain. |
 | [synapse](Formula/synapse.rb) | `brew install cmnspore/tap/synapse` | The reference CMN indexer — ingests signed manifests, indexes spores and myceliums, serves discovery queries, and syncs across instances via Nostr. |
